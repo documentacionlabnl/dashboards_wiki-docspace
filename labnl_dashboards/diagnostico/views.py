@@ -4,33 +4,12 @@ from django.db.models import Q, Max
 from .models import (
     Actividad, Proyecto, Prototipo,
     EvaluacionWiki, EvaluacionDocSpace, ActualizacionDashboard,
+    Laboratorio, EvaluacionLab,
 )
-
-# ── Orden canónico de la wiki ────────────────────────────────────────────────
-SECCION_ORDER = ["Prototipo", "Aprendizajes", "Desarrollo"]
-
-SUBSECCION_ORDER = {
-    "Prototipo": [
-        "Descripción del prototipo", "Antecedentes", "Equipo", "Imagen de prototipo",
-    ],
-    "Aprendizajes": [
-        "Hito 1", "Hito 2", "Hito 3", "Hito 4",
-    ],
-    "Desarrollo": [
-        "Validación", "Hoja de ruta", "Partes del Prototipo", "Ingredientes",
-        "Pasos", "Consejos", "Referencias", "Archivos para replicar",
-        "Alianzas", "Sostenibilidad", "Medios", "Vinculaciones",
-    ],
-}
-
-SUBSECCIONES_EXCLUIDAS = {"Continuidad"}
-
-
-def _sort_key(ev):
-    sec_idx = SECCION_ORDER.index(ev.seccion) if ev.seccion in SECCION_ORDER else 99
-    sub_list = SUBSECCION_ORDER.get(ev.seccion, [])
-    sub_idx = sub_list.index(ev.subseccion) if ev.subseccion in sub_list else 99
-    return (sec_idx, sub_idx)
+from .ordering import (
+    SECCION_ORDER, SUBSECCION_ORDER, SUBSECCIONES_EXCLUIDAS, _sort_key,
+    RUBROS_LAB,
+)
 
 
 def _evals_wiki(prototipo):
@@ -353,3 +332,65 @@ def vista_global(request):
         },
     })
     return render(request, "diagnostico/global.html", ctx)
+
+
+def red_de_labs(request):
+    """
+    Actividad Red de Labs. Página aislada: usa solo Laboratorio/EvaluacionLab,
+    no aparece en el menú y no se suma a ninguna otra vista.
+    """
+    labs = Laboratorio.objects.filter(activo=True).prefetch_related("rubros")
+
+    datos_labs = []
+    for lab in labs:
+        por_rubro = {r.rubro: r for r in lab.rubros.all()}
+        rubros = [por_rubro.get(nombre) for nombre in RUBROS_LAB]
+        datos_labs.append({
+            "lab": lab,
+            "avance": lab.avance,
+            # Lista en orden canónico; None si al lab le falta ese rubro en la BD
+            "rubros": [(nombre, r) for nombre, r in zip(RUBROS_LAB, rubros)],
+        })
+    datos_labs.sort(key=lambda d: (-d["avance"], d["lab"].nombre))
+
+    # Un lab sin página cuenta todos sus rubros como vacíos
+    def status_efectivo(lab, rubro_obj):
+        if not lab.tiene_pagina or rubro_obj is None:
+            return "Vacía"
+        return rubro_obj.status
+
+    total_labs = len(datos_labs)
+    todos = [status_efectivo(d["lab"], r) for d in datos_labs for _, r in d["rubros"]]
+    stats = {
+        "total": len(todos),
+        "completas": todos.count("Completa"),
+        "incompletas": todos.count("Incompleta"),
+        "vacias": todos.count("Vacía"),
+    }
+
+    avance_rubros = []
+    for i, nombre in enumerate(RUBROS_LAB):
+        completas = sum(
+            1 for d in datos_labs
+            if status_efectivo(d["lab"], d["rubros"][i][1]) == "Completa"
+        )
+        avance_rubros.append({
+            "rubro": nombre,
+            "avance": round(completas / total_labs * 100) if total_labs else 0,
+        })
+
+    ultima = (EvaluacionLab.objects.filter(laboratorio__activo=True)
+              .aggregate(m=Max("updated_at"))["m"])
+
+    ctx = {
+        # Fecha propia de la Red (no la del resto del dashboard)
+        "ultima_actualizacion": ultima,
+        "datos_labs": datos_labs,
+        "total_labs": total_labs,
+        "con_pagina": sum(1 for d in datos_labs if d["lab"].tiene_pagina),
+        "avance_promedio": round(sum(d["avance"] for d in datos_labs) / total_labs) if total_labs else 0,
+        "stats": stats,
+        "avance_rubros": avance_rubros,
+        "paises": sorted({d["lab"].pais for d in datos_labs if d["lab"].pais}),
+    }
+    return render(request, "diagnostico/red_de_labs.html", ctx)

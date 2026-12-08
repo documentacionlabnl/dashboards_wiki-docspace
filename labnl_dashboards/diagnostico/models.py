@@ -1,6 +1,8 @@
 from django.db import models
 from django.utils import timezone
 
+from .ordering import RUBROS_LAB
+
 
 class Actividad(models.Model):
     nombre = models.CharField(max_length=100, unique=True)
@@ -150,3 +152,60 @@ class EvaluacionDocSpace(models.Model):
         ordering = ["seccion"]
         verbose_name = "Evaluación DocSpace"
         verbose_name_plural = "Evaluaciones DocSpace"
+
+
+# ── Red de Labs ──────────────────────────────────────────────────────────────────
+# Tablas propias, separadas de Proyecto/Prototipo a propósito: ninguna vista
+# existente (Inicio, Wikis, DocSpaces, Global) puede contarlas por accidente.
+
+class Laboratorio(models.Model):
+    nombre = models.CharField(max_length=300, unique=True)
+    pais = models.CharField("país", max_length=100, blank=True)
+    ciudad = models.CharField(max_length=100, blank=True)
+    url_wiki = models.URLField(max_length=500, blank=True)
+    tiene_pagina = models.BooleanField(
+        "tiene página en la wiki", default=True,
+        help_text="Desmarcar si el enlace de la galería de Red de Labs no lleva a una página existente",
+    )
+    activo = models.BooleanField(default=True, help_text="Desmarcar para ocultarlo del dashboard")
+
+    def __str__(self):
+        return self.nombre
+
+    @property
+    def avance(self):
+        """% de rubros Completa sobre 10. Un lab sin página cuenta 0 %."""
+        if not self.tiene_pagina:
+            return 0
+        completas = sum(1 for r in self.rubros.all() if r.status == "Completa")
+        return round(completas / len(RUBROS_LAB) * 100)
+
+    class Meta:
+        ordering = ["nombre"]
+        verbose_name = "Laboratorio (Red de Labs)"
+        verbose_name_plural = "Laboratorios (Red de Labs)"
+
+
+class EvaluacionLab(models.Model):
+    STATUS_CHOICES = [
+        ("Completa", "Completa"),
+        ("Incompleta", "Incompleta"),
+        ("Vacía", "Vacía"),
+    ]
+
+    laboratorio = models.ForeignKey(Laboratorio, on_delete=models.CASCADE, related_name="rubros")
+    rubro = models.CharField(max_length=50, choices=[(r, r) for r in RUBROS_LAB])
+    status = models.CharField(max_length=20, choices=STATUS_CHOICES, default="Vacía")
+    notas_mejora = models.TextField(blank=True)
+    verificado = models.BooleanField(default=False)
+
+    # Fecha del último edit manual desde el admin (alimenta "Actualizado" de la página)
+    updated_at = models.DateTimeField(null=True, blank=True)
+
+    def __str__(self):
+        return f"{self.laboratorio} | {self.rubro}"
+
+    class Meta:
+        unique_together = ("laboratorio", "rubro")
+        verbose_name = "Evaluación Lab"
+        verbose_name_plural = "Evaluaciones Lab"

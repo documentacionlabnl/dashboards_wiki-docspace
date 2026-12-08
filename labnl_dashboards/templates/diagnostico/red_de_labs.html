@@ -1,0 +1,237 @@
+{% extends "diagnostico/base.html" %}
+{% block title %}Red de Labs · Documentación LABNL{% endblock %}
+
+{% block extra_head %}
+<style>
+  :root { --sinpagina: #b45309; --sinpagina-bg: #fffbeb; }
+
+  .eyebrow {
+    font-size: 0.7rem; font-weight: 600; text-transform: uppercase;
+    letter-spacing: 2px; color: var(--text-muted); margin-bottom: 6px;
+  }
+  .lead { font-size: 0.85rem; color: var(--text-secondary); margin-bottom: 28px; max-width: 720px; }
+
+  .toolbar { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 16px; align-items: center; }
+  .search-input {
+    padding: 6px 12px; border: 1px solid var(--border); border-radius: 6px;
+    font-size: 0.8rem; font-family: var(--font); color: var(--text);
+    background: var(--bg); outline: none; min-width: 200px;
+  }
+  .search-input:focus { border-color: var(--border-dark); }
+
+  /* ── Lista de labs ── */
+  .lab { border: 1px solid var(--border); border-radius: var(--radius); margin-bottom: 10px; background: var(--bg); }
+  .lab[open] { border-color: var(--border-dark); }
+  .lab > summary {
+    list-style: none; cursor: pointer;
+    display: grid; grid-template-columns: 1fr 120px 160px 70px; gap: 16px; align-items: center;
+    padding: 14px 20px;
+  }
+  .lab > summary::-webkit-details-marker { display: none; }
+  .lab-name { font-weight: 600; font-size: 0.92rem; }
+  .lab-name small { display: block; font-weight: 400; color: var(--text-secondary); font-size: 0.75rem; }
+  .lab-pct { font-family: var(--mono); font-weight: 700; text-align: right; }
+  .lab-body { padding: 4px 20px 18px; border-top: 1px solid var(--border); }
+  .bar { height: 8px; background: var(--border); border-radius: 4px; overflow: hidden; }
+  .bar > div { height: 100%; background: var(--text); border-radius: 4px; }
+
+  .status--sinpagina { background: var(--sinpagina-bg); color: var(--sinpagina); }
+  .aviso {
+    font-size: 0.8rem; color: var(--sinpagina); background: var(--sinpagina-bg);
+    border-radius: 6px; padding: 10px 12px; margin-top: 12px;
+  }
+  .rubros-table td.notas { color: var(--text-secondary); white-space: pre-line; }
+  .lab-body .btn-wiki { margin-top: 12px; }
+
+  /* ── Numeralia desplegable ── */
+  .resumen { margin-top: 40px; border: 1px solid var(--border); border-radius: var(--radius); }
+  .resumen > summary {
+    list-style: none; cursor: pointer;
+    display: flex; justify-content: space-between; align-items: center; padding: 16px 20px;
+    font-size: 0.7rem; font-weight: 600; text-transform: uppercase; letter-spacing: 2px;
+    color: var(--text-secondary);
+  }
+  .resumen > summary::-webkit-details-marker { display: none; }
+  .resumen > summary:hover { background: var(--bg-alt); }
+  .resumen .chev { transition: transform 0.2s; font-size: 0.9rem; }
+  .resumen[open] .chev { transform: rotate(180deg); }
+  .resumen-body { padding: 20px; border-top: 1px solid var(--border); }
+
+  .metrics-grid {
+    display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+    gap: 16px; margin-bottom: 24px;
+  }
+  .metric-card, .panel { border: 1px solid var(--border); border-radius: var(--radius); padding: 20px; background: var(--bg); }
+  .metric-label, .panel-title {
+    font-size: 0.7rem; font-weight: 600; text-transform: uppercase;
+    letter-spacing: 2px; color: var(--text-muted); margin-bottom: 10px;
+  }
+  .metric-value { font-family: var(--mono); font-size: 2rem; font-weight: 700; line-height: 1; }
+  .metric-unit { font-size: 0.75rem; color: var(--text-secondary); margin-top: 4px; font-family: var(--mono); }
+
+  .two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; }
+  .stack { display: flex; height: 14px; border-radius: 7px; overflow: hidden; background: var(--border); }
+  .legend { display: flex; gap: 20px; flex-wrap: wrap; font-family: var(--mono); font-size: 0.8rem; margin-top: 14px; }
+  .dot { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 6px; vertical-align: middle; }
+  .rubro-row { display: grid; grid-template-columns: 150px 1fr 44px; gap: 10px; align-items: center; font-size: 0.8rem; margin-bottom: 8px; }
+  .rubro-row .pct { font-family: var(--mono); text-align: right; color: var(--text-secondary); }
+
+  .empty { font-size: 0.85rem; color: var(--text-muted); padding: 24px 0; }
+
+  @media (max-width: 768px) {
+    .two-col { grid-template-columns: 1fr; }
+    .lab > summary { grid-template-columns: 1fr 60px; }
+    .lab > summary .hide-sm { display: none; }
+    .rubro-row { grid-template-columns: 110px 1fr 40px; }
+  }
+</style>
+{% endblock %}
+
+{% block content %}
+
+<div class="eyebrow">Actividad</div>
+<h1 style="font-size: 1.4rem; font-weight: 700; margin-bottom: 4px;">Red de Labs</h1>
+<p class="lead">Avance de la documentación de los laboratorios pertenecientes a la Red de Labs.</p>
+
+<div class="section-label">Laboratorios</div>
+<div class="toolbar">
+  <input class="search-input" placeholder="Buscar laboratorio…" id="f-q" aria-label="Buscar laboratorio">
+  <select class="filter-select" id="f-pais" aria-label="País">
+    <option value="">Todos los países</option>
+    {% for pais in paises %}<option value="{{ pais }}">{{ pais }}</option>{% endfor %}
+  </select>
+  <select class="filter-select" id="f-orden" aria-label="Ordenar">
+    <option value="desc">Mayor avance</option>
+    <option value="asc">Menor avance</option>
+    <option value="az">A–Z</option>
+  </select>
+</div>
+
+<div id="labs">
+  {% for d in datos_labs %}
+  <details class="lab" data-nombre="{{ d.lab.nombre|lower }}" data-pais="{{ d.lab.pais }}" data-avance="{{ d.avance }}">
+    <summary>
+      <span class="lab-name">{{ d.lab.nombre }}<small>{{ d.lab.pais|default:"—" }}{% if d.lab.ciudad %} · {{ d.lab.ciudad }}{% endif %}</small></span>
+      <span class="hide-sm">
+        {% if d.lab.tiene_pagina %}<span class="status status--completa">Con página</span>
+        {% else %}<span class="status status--sinpagina">Sin página</span>{% endif %}
+      </span>
+      <span class="hide-sm"><div class="bar"><div style="width: {{ d.avance }}%"></div></div></span>
+      <span class="lab-pct">{{ d.avance }}%</span>
+    </summary>
+    <div class="lab-body">
+      {% if d.lab.tiene_pagina %}
+        <table class="data-table rubros-table" style="margin-top: 10px;">
+          <thead><tr><th>Rubro</th><th>Estado</th><th>Notas de mejora</th></tr></thead>
+          <tbody>
+          {% for nombre, r in d.rubros %}
+            <tr>
+              <td>{{ nombre }}</td>
+              <td>
+                {% if r.status == "Completa" %}<span class="status status--completa">Completa</span>
+                {% elif r.status == "Incompleta" %}<span class="status status--incompleta">Incompleta</span>
+                {% else %}<span class="status status--vacia">Vacía</span>{% endif %}
+              </td>
+              <td class="notas">{{ r.notas_mejora|default:"" }}</td>
+            </tr>
+          {% endfor %}
+          </tbody>
+        </table>
+        {% if d.lab.url_wiki %}<a class="btn-wiki" href="{{ d.lab.url_wiki }}" target="_blank" rel="noopener">Ver wiki ↗</a>{% endif %}
+      {% else %}
+        <div class="aviso">El enlace de la galería de Red de Labs no lleva a una página existente. Hay que crearla o corregir el enlace.</div>
+      {% endif %}
+    </div>
+  </details>
+  {% empty %}
+  <p class="empty">Aún no hay laboratorios cargados.</p>
+  {% endfor %}
+  <p class="empty" id="sin-resultados" hidden>Ningún laboratorio coincide con la búsqueda.</p>
+</div>
+
+<details class="resumen">
+  <summary><span>Numeralia de la red</span><span class="chev">▾</span></summary>
+  <div class="resumen-body">
+    <div class="metrics-grid">
+      <div class="metric-card">
+        <div class="metric-label">Laboratorios</div>
+        <div class="metric-value">{{ total_labs }}</div>
+        <div class="metric-unit">en la red</div>
+      </div>
+      <div class="metric-card">
+        <div class="metric-label">Con página wiki</div>
+        <div class="metric-value">{{ con_pagina }}/{{ total_labs }}</div>
+        <div class="metric-unit">páginas encontradas</div>
+      </div>
+      <div class="metric-card">
+        <div class="metric-label">Avance promedio</div>
+        <div class="metric-value">{{ avance_promedio }}<span style="font-size: 1rem;">%</span></div>
+        <div class="metric-unit">de los 10 rubros</div>
+      </div>
+      <div class="metric-card">
+        <div class="metric-label">Rubros completos</div>
+        <div class="metric-value">{{ stats.completas }}/{{ stats.total }}</div>
+        <div class="metric-unit">en total</div>
+      </div>
+    </div>
+
+    <div class="two-col">
+      <div class="panel">
+        <div class="panel-title">Estado de los rubros (todos los labs)</div>
+        {% if stats.total %}
+        <div class="stack">
+          <div style="flex: {{ stats.completas }}; background: var(--completa);"></div>
+          <div style="flex: {{ stats.incompletas }}; background: var(--incompleta);"></div>
+          <div style="flex: {{ stats.vacias }}; background: #d1d5db;"></div>
+        </div>
+        {% endif %}
+        <div class="legend">
+          <span><span class="dot" style="background: var(--completa);"></span>Completas <strong>{{ stats.completas }}</strong></span>
+          <span><span class="dot" style="background: var(--incompleta);"></span>Incompletas <strong>{{ stats.incompletas }}</strong></span>
+          <span><span class="dot" style="background: #d1d5db;"></span>Vacías / sin página <strong>{{ stats.vacias }}</strong></span>
+        </div>
+      </div>
+      <div class="panel">
+        <div class="panel-title">Avance por rubro</div>
+        {% for r in avance_rubros %}
+        <div class="rubro-row">
+          <span>{{ r.rubro }}</span>
+          <div class="bar"><div style="width: {{ r.avance }}%"></div></div>
+          <span class="pct">{{ r.avance }}%</span>
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+  </div>
+</details>
+
+<script>
+(function () {
+  const cont = document.getElementById("labs");
+  const labs = Array.from(cont.querySelectorAll("details.lab"));
+  const q = document.getElementById("f-q");
+  const pais = document.getElementById("f-pais");
+  const orden = document.getElementById("f-orden");
+  const vacio = document.getElementById("sin-resultados");
+
+  function aplicar() {
+    const texto = q.value.trim().toLowerCase();
+    let visibles = 0;
+    labs.forEach(el => {
+      const ok = el.dataset.nombre.includes(texto) && (!pais.value || el.dataset.pais === pais.value);
+      el.hidden = !ok;
+      if (ok) visibles++;
+    });
+    const cmp = {
+      desc: (a, b) => b.dataset.avance - a.dataset.avance || a.dataset.nombre.localeCompare(b.dataset.nombre),
+      asc:  (a, b) => a.dataset.avance - b.dataset.avance || a.dataset.nombre.localeCompare(b.dataset.nombre),
+      az:   (a, b) => a.dataset.nombre.localeCompare(b.dataset.nombre),
+    }[orden.value];
+    labs.slice().sort(cmp).forEach(el => cont.insertBefore(el, vacio));
+    vacio.hidden = visibles > 0 || labs.length === 0;
+  }
+  [q, pais, orden].forEach(el => el.addEventListener("input", aplicar));
+})();
+</script>
+
+{% endblock %}

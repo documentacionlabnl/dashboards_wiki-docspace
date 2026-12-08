@@ -5,8 +5,12 @@ from django.db.models import Count, Q
 from .models import (
     Actividad, Proyecto, Prototipo,
     EvaluacionWiki, EvaluacionDocSpace, ActualizacionDashboard,
+    Laboratorio, EvaluacionLab,
 )
-from .ordering import seccion_case, subseccion_case, SECCION_ORDER, SUBSECCION_ORDER
+from .ordering import (
+    seccion_case, subseccion_case, SECCION_ORDER, SUBSECCION_ORDER,
+    RUBROS_LAB, rubro_lab_case,
+)
 
 
 # ── Actividad ───────────────────────────────────────────────────────────────────
@@ -195,3 +199,52 @@ class ActualizacionDashboardAdmin(admin.ModelAdmin):
         "cambios_detectados", "cambios_verificados", "notas",
     ]
     readonly_fields = ["fecha"]
+
+
+# ── Red de Labs ──────────────────────────────────────────────────────────────────
+
+class EvaluacionLabInline(admin.TabularInline):
+    model = EvaluacionLab
+    fields = ["rubro", "status", "verificado", "notas_mejora"]
+    readonly_fields = ["rubro"]
+    extra = 0
+    can_delete = False
+
+    def get_queryset(self, request):
+        return super().get_queryset(request).annotate(_orden=rubro_lab_case()).order_by("_orden")
+
+    def has_add_permission(self, request, obj=None):
+        # Los 10 rubros se crean solos al dar de alta el laboratorio
+        return False
+
+
+@admin.register(Laboratorio)
+class LaboratorioAdmin(admin.ModelAdmin):
+    list_display = ["nombre", "pais", "tiene_pagina", "activo", "avance_pct", "pendientes_verificacion"]
+    list_filter = ["tiene_pagina", "activo", "pais"]
+    search_fields = ["nombre", "pais", "ciudad"]
+    inlines = [EvaluacionLabInline]
+
+    def save_model(self, request, obj, form, change):
+        super().save_model(request, obj, form, change)
+        if not change:
+            EvaluacionLab.objects.bulk_create([
+                EvaluacionLab(laboratorio=obj, rubro=rubro) for rubro in RUBROS_LAB
+            ])
+
+    def save_formset(self, request, form, formset, change):
+        instances = formset.save(commit=False)
+        for obj in instances:
+            if isinstance(obj, EvaluacionLab):
+                obj.updated_at = timezone.now()
+            obj.save()
+        formset.save_m2m()
+
+    def avance_pct(self, obj):
+        return f"{obj.avance}%"
+    avance_pct.short_description = "Avance"
+
+    def pendientes_verificacion(self, obj):
+        n = obj.rubros.filter(verificado=False).count()
+        return f"⚠️ {n}" if n > 0 else "✓"
+    pendientes_verificacion.short_description = "Pendientes"

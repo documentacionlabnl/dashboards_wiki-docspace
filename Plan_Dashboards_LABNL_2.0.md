@@ -2,7 +2,7 @@
 
 **Fecha:** Marzo 2026
 **Autor:** Ricardo (con apoyo de Claude)
-**Versión:** 1.6 (Fase 6 en progreso — mejoras de admin, scraper y timestamp de dashboard)
+**Versión:** 1.8 (Fase 6 en progreso — mejoras de admin, scraper, timestamp, ajustes de copy y nueva actividad Red de Labs)
 
 ---
 
@@ -376,6 +376,35 @@ action=query&titles=X&prop=images   → Verificar si tiene imágenes
 - **Implementación:** Migración `0002` agrega `updated_at` (nullable). `admin.py` setea la fecha en `save_model` y `save_formset`. `views.py::_contexto_base` hace `Max("updated_at")` de ambos modelos.
 - **Estado inicial:** todos los `updated_at` arrancan en `NULL` → el aviso queda oculto hasta el primer edit manual.
 
+**Mejoras implementadas (26 mayo 2026):**
+- ✅ **Ajustes de copy en subtítulos del portal:** Se reescribieron los textos de encabezado de tres vistas para que comuniquen mejor el propósito de cada dashboard.
+  - `home.html`: subtítulo del header pasa a "Te dejamos disponible estas herramientas de visualización sobre el avance de la documentación de tu iniciativa". Descripción de la card *Wiki* pasa a "Seguimiento al avance de cada prototipo en la wiki de LABNL".
+  - `docspaces.html`: subtítulo pasa a "Avance de los espacios de documentación 'DocSpaces' por proyecto".
+  - `global.html`: subtítulo pasa a "Numeralia y avance general de la documentación por parte de las iniciativas de LABNL".
+- **Tipo de cambio:** solo templates (HTML estático). No requiere `migrate` ni `collectstatic` en PythonAnywhere — basta con `git pull` + `Reload` en la pestaña Web.
+
+**Mejoras implementadas (7 diciembre 2026) — Red de Labs:**
+- ✅ **Nueva actividad aislada "Red de Labs"** en `/red-de-labs/`: avance de documentación en la wiki de los laboratorios de la Red de Labs, según los 10 rubros de la *Plantilla de Laboratorio* (Ficha, Sobre el Laboratorio, Actividades, Comunidades, Instalaciones, Equipamiento, Metodologías, Recursos, Equipo, Galería).
+- **Aislamiento por diseño:** tablas propias `Laboratorio` y `EvaluacionLab` (migración `0003_red_de_labs`), separadas de `Proyecto`/`Prototipo`. No aparece en Inicio, Wikis, DocSpaces ni Vista global, ni mueve sus totales (cubierto por test `AislamientoTests`).
+- **Sin botón en el menú:** acceso solo por enlace directo (se acortará con bit.ly). El botón en el menú se agrega cuando la documentación esté más nutrida.
+- **Página:** lista de labs primero (buscador, filtro por país, orden por avance; cada lab se despliega con sus 10 rubros, estado y notas). Al final, bloque desplegable cerrado *"Numeralia de la red"* (KPIs + estado de rubros + avance por rubro). Fecha "Actualizado" propia de la Red.
+- **Cálculo:** avance de un lab = rubros *Completa* / 10. Un lab sin página en la wiki cuenta 0 % y sus rubros como vacíos.
+- **Admin:** `Laboratorio` con inline de sus 10 rubros en orden canónico; al crear un lab se generan sus 10 rubros en "Vacía". Campo `activo` para ocultar un lab sin borrarlo; `tiene_pagina` para marcar labs sin página wiki.
+- **Carga inicial:** `python manage.py cargar_red_labs` (idempotente, no pisa ediciones del admin). Lista oficial = `data.csv` del Mapa Encuentro Iberoamericano (16 labs) + Espacio Odisea LAB + Red Ibérica (esta última **oculta** "por lo pronto"). Resultado: 17 visibles (9 con página, 8 sin página) + 1 oculto (Red Ibérica, con página).
+- **Diseño y mockup:** `docs/superpowers/specs/2026-12-07-red-de-labs-design.md` · mockup en `Desktop/2026/26_12_07_Mockup_Red_de_Labs/`.
+- **Deploy:** requiere `migrate` + `cargar_red_labs` en PythonAnywhere (ver `SETUP.md`).
+
+**⏳ Pendientes Red de Labs (retomar 8 diciembre 2026):**
+1. [x] **Commit + push** de `labnl_dashboards/` y `docs/` (incluye el refactor de `views.py` → `ordering.py`) — hecho el 8 dic 2026. `CURSO_PYTHON.md` queda **fuera del repo**: se movió a `Desktop/2026/26_12_08_Curso_Python/`.
+2. [ ] **Deploy en PythonAnywhere:** respaldar `db.sqlite3` → `git pull` → `migrate` → `cargar_red_labs` (debe terminar en *"17 visibles en el dashboard, 18 en total"*) → **Reload** → verificar `https://documentacionlabnl.pythonanywhere.com/red-de-labs/`.
+3. [ ] **Crear bit.ly** a `https://documentacionlabnl.pythonanywhere.com/red-de-labs/`.
+4. [ ] **Capturar evaluaciones** en el admin de los 9 labs visibles con página (estado de cada rubro, notas de mejora, verificado).
+5. [ ] **Revisar país/ciudad** en el admin (vienen de `data.csv`; p. ej. Laboratorio del Procomún aparece en São Paulo, Citilab en Barcelona).
+6. [ ] **Wiki — galería de *Red de Labs*:** corregir 8 enlaces que no llevan a ninguna página (Citilab → "Citilab - Cornellà"); agregar FAB LAB Comunitario (página "Labcomunitario") y Fundación Openlab Ecuador, que no están en la galería.
+7. [ ] **Wiki — páginas faltantes** (8 labs sin página): LABDES-Cidade, Escenarios LabCo · BibloRed, Fundación Openlab Ecuador, Exploratorio, Nave Ágora, LAINES, Red de Laboratorios Cívicos Urbanos (Aveiro), Silo – Arte e Latitude Rural. Al crearse, marcar `tiene_pagina` y ajustar `url_wiki` en el admin.
+8. [ ] **Red Ibérica:** activarla en el admin (casilla *Activo*) cuando se decida sumarla.
+9. [ ] **Futuro:** agregar "Red de Labs" al menú de `base.html` cuando la documentación esté más nutrida.
+
 **Posibles mejoras futuras:**
 - Histórico de avance (gráfica de progreso en el tiempo)
 - Exportar reportes en PDF
@@ -474,4 +503,4 @@ cd scripts
 
 ---
 
-*Este plan es un documento vivo — versión 1.5, Marzo 2026.*
+*Este plan es un documento vivo — versión 1.8, Diciembre 2026.*

@@ -38,6 +38,7 @@ pip install -r requirements.txt
 | `http://127.0.0.1:8000/wikis/<id>/` | Detalle de un proyecto (acordeón por prototipo + gráfica) |
 | `http://127.0.0.1:8000/docspaces/` | Lista de proyectos DocSpace con criterios expandibles |
 | `http://127.0.0.1:8000/global/` | Vista global: métricas y gráficas de avance |
+| `http://127.0.0.1:8000/red-de-labs/` | Red de Labs: avance de los labs en los 10 rubros de la *Plantilla de Laboratorio*. **Sin enlace en el menú** — acceso solo por URL directa / bit.ly |
 | `http://127.0.0.1:8000/admin/` | Panel de administración (requiere superusuario) |
 
 ---
@@ -97,6 +98,20 @@ python3 manage.py verificar_pendientes
 # Aprueba todos los cambios del scraper en lote
 ```
 
+### Red de Labs
+
+```bash
+python3 manage.py cargar_red_labs
+# Crea los 18 laboratorios de la Red con sus 10 rubros en "Vacía".
+# Idempotente: solo crea lo que falta y NO pisa lo editado en el admin.
+# Resultado esperado: "17 visibles en el dashboard, 18 en total" (Red Ibérica entra oculta).
+```
+
+- La evaluación es **manual** desde el admin → *Laboratorios (Red de Labs)*: cada lab muestra sus 10 rubros (estado, verificado, notas).
+- Lab nuevo → "Añadir" en el admin; sus 10 rubros se crean solos.
+- Ocultar un lab sin borrarlo → desmarcar **Activo**. Lab sin página en la wiki → desmarcar **Tiene página en la wiki** (cuenta 0 %).
+- La lista de labs vive en `diagnostico/management/commands/cargar_red_labs.py` (fuente: `data.csv` del Mapa Encuentro Iberoamericano).
+
 ---
 
 ## Archivos clave
@@ -104,7 +119,10 @@ python3 manage.py verificar_pendientes
 | Archivo | Qué hace |
 |---|---|
 | `diagnostico/views.py` | Lógica de cada vista (filtros, cálculos de avance) |
-| `diagnostico/models.py` | Modelos de datos (Proyecto, Prototipo, EvaluacionWiki, EvaluacionDocSpace) |
+| `diagnostico/models.py` | Modelos de datos (Proyecto, Prototipo, EvaluacionWiki, EvaluacionDocSpace; Red de Labs: Laboratorio, EvaluacionLab) |
+| `diagnostico/ordering.py` | Orden canónico de secciones/subsecciones de la wiki. Fuente de verdad compartida entre `views.py` (dashboard público) y `admin.py` (inline de EvaluacionWiki en Prototipo). También `RUBROS_LAB`: los 10 rubros de la Red de Labs |
+| `diagnostico/tests.py` | Tests (`python3 manage.py test diagnostico`): cálculo de avance de labs, aislamiento de la Red de Labs, comando de carga, admin |
+| `templates/diagnostico/red_de_labs.html` | Página de la Red de Labs (lista de labs + numeralia desplegable) |
 | `templates/diagnostico/base.html` | Layout base con nav, header y estilos globales |
 | `templates/diagnostico/wikis.html` | Lista de proyectos con filtros |
 | `templates/diagnostico/detalle_proyecto.html` | Acordeón de prototipos + gráfica por sección |
@@ -141,6 +159,7 @@ python3 manage.py verificar_pendientes
 | Views/URLs (Python) | Ninguno |
 | CSS/JS/imágenes | `python manage.py collectstatic --noinput` |
 | Models.py | `python manage.py migrate` |
+| Red de Labs (primer deploy, 2026-12) | `cp db.sqlite3 db.sqlite3.bak-AAAA-MM-DD` → `python manage.py migrate` → `python manage.py cargar_red_labs` |
 
 5. Ir a **Web** tab → click **Reload**
 
@@ -160,4 +179,5 @@ python3 manage.py verificar_pendientes
 - **status_final_cache**: campo calculado = `status_override` si tiene valor, si no `status_scraper`. Es el que usa el dashboard para mostrar el avance.
 - Las secciones de la wiki se muestran en el orden canónico definido en `views.py`: Prototipo → Aprendizajes → Desarrollo (no alfabético).
 - La subsección "Continuidad" está excluida del cálculo y visualización.
+- **Red de Labs** usa tablas propias (`Laboratorio`, `EvaluacionLab`) a propósito: así ninguna vista existente (Inicio, Wikis, DocSpaces, Global) puede contarla. No mezclar labs con `Proyecto`/`Prototipo`.
 - **updated_at** en `EvaluacionWiki` y `EvaluacionDocSpace`: fecha del último edit manual desde Django Admin. Alimenta el aviso "Actualizado…" en el header del portal (`base.html` vía `views.py::_contexto_base`, que calcula `Max("updated_at")` entre ambos modelos). **No se toca** en imports ni en el scraper — solo se actualiza cuando guardas desde el admin (directo, inline, o acción "Marcar como verificadas"). Arranca en `NULL` para todos los registros; el aviso aparece tras el primer edit manual.

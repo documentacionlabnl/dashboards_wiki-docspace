@@ -26,6 +26,22 @@ SUBSECCION_ORDER = {
 
 SUBSECCIONES_EXCLUIDAS = {"Continuidad"}
 
+# ── Red de Labs: los 10 rubros de la "Plantilla de Laboratorio" ──────────────
+RUBROS_LAB = [
+    "Ficha", "Sobre el Laboratorio", "Actividades", "Comunidades",
+    "Instalaciones", "Equipamiento", "Metodologías", "Recursos",
+    "Equipo", "Galería",
+]
+
+
+def rubro_lab_case():
+    """Expresión SQL CASE WHEN para ordenar EvaluacionLab según RUBROS_LAB."""
+    return Case(
+        *[When(rubro=r, then=i) for i, r in enumerate(RUBROS_LAB)],
+        default=99,
+        output_field=IntegerField(),
+    )
+
 
 def _sort_key(ev):
     """Clave para ordenar objetos EvaluacionWiki en Python (list comprehensions)."""
