@@ -2,7 +2,7 @@
 
 **Fecha:** Marzo 2026
 **Autor:** Ricardo (con apoyo de Claude)
-**Versión:** 1.8 (Fase 6 en progreso — mejoras de admin, scraper, timestamp, ajustes de copy y nueva actividad Red de Labs)
+**Versión:** 1.9 (Fase 6 en progreso — mejoras de admin, scraper, timestamp, ajustes de copy y Red de Labs en producción con evaluaciones y bit.ly)
 
 ---
 
@@ -14,6 +14,9 @@
 | **Wiki fuente** | `https://wiki.labnuevoleon.mx` |
 | **API MediaWiki** | `https://wiki.labnuevoleon.mx/api.php` |
 | **Bases de datos actuales** | `<carpeta del proyecto>/Bases de datos 1.0/` |
+| **Producción** | `https://documentacionlabnl.pythonanywhere.com` |
+| **Red de Labs (enlace público)** | `https://bit.ly/redlabs_docu` → `/red-de-labs/` |
+| **Repo** | `github.com/documentacionlabnl/dashboards_wiki-docspace` (push con token de la cuenta `documentacionlabnl`, ver `SETUP.md`) |
 
 > ⚠️ **Para Claude Code:** Todos los archivos del proyecto viven en `/Users/ricardoburnes/Desktop/2026/26_03_Dashboards_LABNL_2.0`. Iniciar siempre desde ahí.
 
@@ -386,15 +389,23 @@ action=query&titles=X&prop=images   → Verificar si tiene imágenes
 **Mejoras implementadas (7 diciembre 2026) — Red de Labs:**
 - ✅ **Nueva actividad aislada "Red de Labs"** en `/red-de-labs/`: avance de documentación en la wiki de los laboratorios de la Red de Labs, según los 10 rubros de la *Plantilla de Laboratorio* (Ficha, Sobre el Laboratorio, Actividades, Comunidades, Instalaciones, Equipamiento, Metodologías, Recursos, Equipo, Galería).
 - **Aislamiento por diseño:** tablas propias `Laboratorio` y `EvaluacionLab` (migración `0003_red_de_labs`), separadas de `Proyecto`/`Prototipo`. No aparece en Inicio, Wikis, DocSpaces ni Vista global, ni mueve sus totales (cubierto por test `AislamientoTests`).
-- **Sin botón en el menú:** acceso solo por enlace directo (se acortará con bit.ly). El botón en el menú se agrega cuando la documentación esté más nutrida.
+- **Sin botón en el menú:** acceso solo por enlace directo: `https://bit.ly/redlabs_docu`. El botón en el menú se agrega cuando la documentación esté más nutrida.
 - **Página:** lista de labs primero (buscador, filtro por país, orden por avance; cada lab se despliega con sus 10 rubros, estado y notas). Al final, bloque desplegable cerrado *"Numeralia de la red"* (KPIs + estado de rubros + avance por rubro). Fecha "Actualizado" propia de la Red.
 - **Cálculo:** avance de un lab = rubros *Completa* / 10. Un lab sin página en la wiki cuenta 0 % y sus rubros como vacíos.
 - **Admin:** `Laboratorio` con inline de sus 10 rubros en orden canónico; al crear un lab se generan sus 10 rubros en "Vacía". Campo `activo` para ocultar un lab sin borrarlo; `tiene_pagina` para marcar labs sin página wiki.
 - **Carga inicial:** `python manage.py cargar_red_labs` (idempotente, no pisa ediciones del admin). Lista oficial = `data.csv` del Mapa Encuentro Iberoamericano (16 labs) + Espacio Odisea LAB + Red Ibérica (esta última **oculta** "por lo pronto"). Resultado: 17 visibles (9 con página, 8 sin página) + 1 oculto (Red Ibérica, con página).
 - **Diseño y mockup:** `docs/superpowers/specs/2026-12-07-red-de-labs-design.md` · mockup en `Desktop/2026/26_12_07_Mockup_Red_de_Labs/`.
-- **Deploy:** requiere `migrate` + `cargar_red_labs` en PythonAnywhere (ver `SETUP.md`).
+- **Deploy:** hecho el 8 dic 2026 (ver bloque siguiente).
 
-**⏳ Pendientes Red de Labs (retomar 8 diciembre 2026):**
+**Mejoras implementadas (8 diciembre 2026) — Red de Labs en producción:**
+- ✅ **Primera evaluación de los labs:** se leyeron en la wiki las páginas de los 9 labs visibles con página + Red Ibérica y se calificaron sus 10 rubros con el criterio acordado (ver pendiente 4). Las calificaciones viven en `diagnostico/management/commands/cargar_evaluaciones_labs.py` como una cadena de 10 letras por lab (C/I/V, en el orden de `RUBROS_LAB`) + notas de mejora específicas.
+- **Regla de no pisar el admin:** el comando solo toca rubros con `updated_at` vacío (el admin lo llena al guardar). Todo entra con `verificado = False`. Labs sin página no se tocan. Cubierto por 3 tests nuevos (`CargarEvaluacionesLabsTests`; total 11 tests en verde).
+- ✅ **Deploy en PythonAnywhere:** `migrate` + `cargar_red_labs` + `cargar_evaluaciones_labs` + Reload. Página en vivo en `https://documentacionlabnl.pythonanywhere.com/red-de-labs/`.
+- ✅ **Bit.ly:** `https://bit.ly/redlabs_docu` (título en Bitly: *Red de Labs — avance de documentación*).
+- **Repo:** `CURSO_PYTHON.md` salió del repo (guía personal) → `Desktop/2026/26_12_08_Curso_Python/`.
+- **Push a GitHub resuelto:** la cuenta `gh` local (`chileguaxuco`) solo tiene lectura; el push se hace con un token fine-grained de `documentacionlabnl` (Contents: read/write, solo este repo, **vence ~8 mar 2027**) guardado en el Llavero. Ver `SETUP.md` → *Push a GitHub*.
+
+**⏳ Pendientes Red de Labs (actualizado 8 diciembre 2026):**
 1. [x] **Commit + push** de `labnl_dashboards/` y `docs/` (incluye el refactor de `views.py` → `ordering.py`) — hecho el 8 dic 2026. `CURSO_PYTHON.md` queda **fuera del repo**: se movió a `Desktop/2026/26_12_08_Curso_Python/`.
 2. [x] **Deploy en PythonAnywhere** (hecho el 8 dic 2026, página en vivo con evaluaciones): respaldar `db.sqlite3` → `git pull` → `migrate` → `cargar_red_labs` (debe terminar en *"17 visibles en el dashboard, 18 en total"*) → `cargar_evaluaciones_labs` (debe terminar en *"100 rubros cargados"*) → **Reload** → verificar `https://documentacionlabnl.pythonanywhere.com/red-de-labs/`.
 3. [x] **Bit.ly creado:** `https://bit.ly/redlabs_docu` → `https://documentacionlabnl.pythonanywhere.com/red-de-labs/` (8 dic 2026).
@@ -504,4 +515,4 @@ cd scripts
 
 ---
 
-*Este plan es un documento vivo — versión 1.9, Diciembre 2026.*
+*Este plan es un documento vivo — versión 1.9, 8 de diciembre 2026.*

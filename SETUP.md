@@ -38,7 +38,7 @@ pip install -r requirements.txt
 | `http://127.0.0.1:8000/wikis/<id>/` | Detalle de un proyecto (acordeón por prototipo + gráfica) |
 | `http://127.0.0.1:8000/docspaces/` | Lista de proyectos DocSpace con criterios expandibles |
 | `http://127.0.0.1:8000/global/` | Vista global: métricas y gráficas de avance |
-| `http://127.0.0.1:8000/red-de-labs/` | Red de Labs: avance de los labs en los 10 rubros de la *Plantilla de Laboratorio*. **Sin enlace en el menú** — acceso solo por URL directa / bit.ly |
+| `http://127.0.0.1:8000/red-de-labs/` | Red de Labs: avance de los labs en los 10 rubros de la *Plantilla de Laboratorio*. **Sin enlace en el menú** — acceso solo por URL directa. En producción: `https://bit.ly/redlabs_docu` |
 | `http://127.0.0.1:8000/admin/` | Panel de administración (requiere superusuario) |
 
 ---
@@ -150,6 +150,12 @@ python3 manage.py cargar_evaluaciones_labs
    git commit -m "descripción del cambio"
    git push
    ```
+   > **Push a GitHub:** el repo solo acepta push de la cuenta `documentacionlabnl` (la cuenta `gh` local, `chileguaxuco`, solo tiene lectura). Se usa un token fine-grained de `documentacionlabnl` (Contents: Read and write, solo este repo) guardado en el Llavero de macOS. Como `~/.gitconfig` fuerza el ayudante de `gh` para github.com, este repo tiene en `.git/config` un ajuste local para usar el Llavero:
+   > ```bash
+   > git config --local --replace-all credential.https://github.com.helper ""
+   > git config --local --add credential.https://github.com.helper osxkeychain
+   > ```
+   > El token **vence ~8 mar 2027**. Si el push falla con *"Invalid username or token"*: crear otro token en github.com (sesión de `documentacionlabnl` → Settings → Developer settings → Fine-grained tokens) y pegarlo **una vez** cuando VS Code pida "Password" en la barra superior. Si el push parece colgado, es esa ventanita esperando.
 3. En la Bash de PythonAnywhere:
    ```bash
    workon labnl
@@ -164,7 +170,7 @@ python3 manage.py cargar_evaluaciones_labs
 | Views/URLs (Python) | Ninguno |
 | CSS/JS/imágenes | `python manage.py collectstatic --noinput` |
 | Models.py | `python manage.py migrate` |
-| Red de Labs (primer deploy, 2026-12) | `cp db.sqlite3 db.sqlite3.bak-AAAA-MM-DD` → `python manage.py migrate` → `python manage.py cargar_red_labs` → `python manage.py cargar_evaluaciones_labs` |
+| Red de Labs (primer deploy — **hecho el 8 dic 2026**; solo repetir en una base nueva) | `cp db.sqlite3 db.sqlite3.bak-AAAA-MM-DD` → `python manage.py migrate` → `python manage.py cargar_red_labs` → `python manage.py cargar_evaluaciones_labs` |
 
 5. Ir a **Web** tab → click **Reload**
 
@@ -185,4 +191,5 @@ python3 manage.py cargar_evaluaciones_labs
 - Las secciones de la wiki se muestran en el orden canónico definido en `views.py`: Prototipo → Aprendizajes → Desarrollo (no alfabético).
 - La subsección "Continuidad" está excluida del cálculo y visualización.
 - **Red de Labs** usa tablas propias (`Laboratorio`, `EvaluacionLab`) a propósito: así ninguna vista existente (Inicio, Wikis, DocSpaces, Global) puede contarla. No mezclar labs con `Proyecto`/`Prototipo`.
+- **updated_at** en `EvaluacionLab`: igual que en wikis/DocSpaces, solo lo llena el admin al guardar. Alimenta el "Actualizado…" de la página de la Red **y** es la señal que usa `cargar_evaluaciones_labs` para no pisar un rubro editado a mano. Tras la carga inicial todos quedan en `NULL` (la fecha aparece al primer guardado en el admin).
 - **updated_at** en `EvaluacionWiki` y `EvaluacionDocSpace`: fecha del último edit manual desde Django Admin. Alimenta el aviso "Actualizado…" en el header del portal (`base.html` vía `views.py::_contexto_base`, que calcula `Max("updated_at")` entre ambos modelos). **No se toca** en imports ni en el scraper — solo se actualiza cuando guardas desde el admin (directo, inline, o acción "Marcar como verificadas"). Arranca en `NULL` para todos los registros; el aviso aparece tras el primer edit manual.
