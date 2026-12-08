@@ -105,9 +105,14 @@ python3 manage.py cargar_red_labs
 # Crea los 18 laboratorios de la Red con sus 10 rubros en "Vacía".
 # Idempotente: solo crea lo que falta y NO pisa lo editado en el admin.
 # Resultado esperado: "17 visibles en el dashboard, 18 en total" (Red Ibérica entra oculta).
+
+python3 manage.py cargar_evaluaciones_labs
+# Carga la primera evaluación de los rubros (hecha leyendo la wiki, dic 2026).
+# Solo toca rubros que nadie ha guardado en el admin (updated_at vacío); todo entra sin verificar.
+# Resultado esperado: "100 rubros cargados" la primera vez.
 ```
 
-- La evaluación es **manual** desde el admin → *Laboratorios (Red de Labs)*: cada lab muestra sus 10 rubros (estado, verificado, notas).
+- Las calificaciones de la primera pasada viven en `diagnostico/management/commands/cargar_evaluaciones_labs.py` (una letra por rubro: C/I/V). A partir de ahí, la evaluación es **manual** desde el admin → *Laboratorios (Red de Labs)*: cada lab muestra sus 10 rubros (estado, verificado, notas).
 - Lab nuevo → "Añadir" en el admin; sus 10 rubros se crean solos.
 - Ocultar un lab sin borrarlo → desmarcar **Activo**. Lab sin página en la wiki → desmarcar **Tiene página en la wiki** (cuenta 0 %).
 - La lista de labs vive en `diagnostico/management/commands/cargar_red_labs.py` (fuente: `data.csv` del Mapa Encuentro Iberoamericano).
@@ -159,7 +164,7 @@ python3 manage.py cargar_red_labs
 | Views/URLs (Python) | Ninguno |
 | CSS/JS/imágenes | `python manage.py collectstatic --noinput` |
 | Models.py | `python manage.py migrate` |
-| Red de Labs (primer deploy, 2026-12) | `cp db.sqlite3 db.sqlite3.bak-AAAA-MM-DD` → `python manage.py migrate` → `python manage.py cargar_red_labs` |
+| Red de Labs (primer deploy, 2026-12) | `cp db.sqlite3 db.sqlite3.bak-AAAA-MM-DD` → `python manage.py migrate` → `python manage.py cargar_red_labs` → `python manage.py cargar_evaluaciones_labs` |
 
 5. Ir a **Web** tab → click **Reload**
 

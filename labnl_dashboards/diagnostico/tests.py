@@ -112,6 +112,41 @@ class CargarRedLabsTests(TestCase):
         self.assertEqual(Laboratorio.objects.get(nombre="Coboi Lab").pais, "Catalunya")
 
 
+class CargarEvaluacionesLabsTests(TestCase):
+    def setUp(self):
+        call_command("cargar_red_labs", stdout=StringIO())
+
+    def rubro(self, lab, rubro):
+        return EvaluacionLab.objects.get(laboratorio__nombre=lab, rubro=rubro)
+
+    def test_carga_estados_y_notas_sin_verificar(self):
+        call_command("cargar_evaluaciones_labs", stdout=StringIO())
+        # Medialab: 9 de 10 (solo le falta la Ficha)
+        self.assertEqual(Laboratorio.objects.get(nombre="Medialab Tabakalera").avance, 90)
+        ficha = self.rubro("Centro Oaxaqueño de Innovación OAXIN", "Ficha")
+        self.assertEqual(ficha.status, "Vacía")
+        self.assertIn("Ficha:Labs", ficha.notas_mejora)
+        # Una Incompleta sin nota propia recibe la nota genérica
+        self.assertIn("texto de ejemplo", self.rubro("Espacio Odisea LAB", "Recursos").notas_mejora)
+        # Nada queda verificado ni marca fecha de edición manual
+        self.assertFalse(EvaluacionLab.objects.filter(verificado=True).exists())
+        self.assertFalse(EvaluacionLab.objects.exclude(updated_at=None).exists())
+
+    def test_no_pisa_rubros_editados_en_el_admin(self):
+        from django.utils import timezone
+        r = self.rubro("Coboi Lab", "Galería")
+        r.status, r.notas_mejora, r.updated_at = "Completa", "Revisado a mano", timezone.now()
+        r.save()
+        call_command("cargar_evaluaciones_labs", stdout=StringIO())
+        r.refresh_from_db()
+        self.assertEqual((r.status, r.notas_mejora), ("Completa", "Revisado a mano"))
+
+    def test_labs_sin_pagina_no_se_tocan(self):
+        call_command("cargar_evaluaciones_labs", stdout=StringIO())
+        self.assertFalse(EvaluacionLab.objects.filter(
+            laboratorio__tiene_pagina=False).exclude(status="Vacía", notas_mejora="").exists())
+
+
 class AdminLaboratorioTests(TestCase):
     def test_crear_lab_desde_admin_genera_sus_10_rubros(self):
         User.objects.create_superuser("admin", "a@a.com", "pass")

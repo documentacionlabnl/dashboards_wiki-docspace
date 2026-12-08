@@ -396,11 +396,12 @@ action=query&titles=X&prop=images   → Verificar si tiene imágenes
 
 **⏳ Pendientes Red de Labs (retomar 8 diciembre 2026):**
 1. [x] **Commit + push** de `labnl_dashboards/` y `docs/` (incluye el refactor de `views.py` → `ordering.py`) — hecho el 8 dic 2026. `CURSO_PYTHON.md` queda **fuera del repo**: se movió a `Desktop/2026/26_12_08_Curso_Python/`.
-2. [ ] **Deploy en PythonAnywhere:** respaldar `db.sqlite3` → `git pull` → `migrate` → `cargar_red_labs` (debe terminar en *"17 visibles en el dashboard, 18 en total"*) → **Reload** → verificar `https://documentacionlabnl.pythonanywhere.com/red-de-labs/`.
+2. [ ] **Deploy en PythonAnywhere:** respaldar `db.sqlite3` → `git pull` → `migrate` → `cargar_red_labs` (debe terminar en *"17 visibles en el dashboard, 18 en total"*) → `cargar_evaluaciones_labs` (debe terminar en *"100 rubros cargados"*) → **Reload** → verificar `https://documentacionlabnl.pythonanywhere.com/red-de-labs/`.
 3. [ ] **Crear bit.ly** a `https://documentacionlabnl.pythonanywhere.com/red-de-labs/`.
-4. [ ] **Capturar evaluaciones** en el admin de los 9 labs visibles con página (estado de cada rubro, notas de mejora, verificado).
+4. [x] **Capturar evaluaciones** — primera pasada hecha el 8 dic 2026 leyendo la wiki (9 labs visibles + Red Ibérica), revisada por Ricardo. Se carga con `python manage.py cargar_evaluaciones_labs` (no pisa rubros editados en el admin; todo entra sin verificar). Criterio: *Completa* = contenido propio aunque sea breve; *Incompleta* = título con texto de ejemplo de la plantilla o una línea genérica; *Vacía* = no existe o sin contenido. Si hay contenido propio con restos de plantilla → Completa + nota. Resultado: Medialab 90 %, LABNL 90 %, FAB LAB Comunitario 80 %, Coboi 70 %, Procomún 70 %, Toda la Teoría 60 %, Citilab 50 %, Espacio Odisea 20 %, OAXIN 10 %. Hallazgo: 6 de 9 labs no tienen `{{Ficha:Labs}}`.
+4b. [ ] **Marcar como verificadas** en el admin las evaluaciones una vez revisadas en producción.
 5. [ ] **Revisar país/ciudad** en el admin (vienen de `data.csv`; p. ej. Laboratorio del Procomún aparece en São Paulo, Citilab en Barcelona).
-6. [ ] **Wiki — galería de *Red de Labs*:** corregir 8 enlaces que no llevan a ninguna página (Citilab → "Citilab - Cornellà"); agregar FAB LAB Comunitario (página "Labcomunitario") y Fundación Openlab Ecuador, que no están en la galería.
+6. [ ] **Wiki — galería de *Red de Labs*:** corregir 8 enlaces que no llevan a ninguna página (Citilab → "Citilab - Cornellà"); agregar FAB LAB Comunitario (página "Labcomunitario") — *en curso por Ricardo, 8 dic 2026* — y Fundación Openlab Ecuador, que no están en la galería.
 7. [ ] **Wiki — páginas faltantes** (8 labs sin página): LABDES-Cidade, Escenarios LabCo · BibloRed, Fundación Openlab Ecuador, Exploratorio, Nave Ágora, LAINES, Red de Laboratorios Cívicos Urbanos (Aveiro), Silo – Arte e Latitude Rural. Al crearse, marcar `tiene_pagina` y ajustar `url_wiki` en el admin.
 8. [ ] **Red Ibérica:** activarla en el admin (casilla *Activo*) cuando se decida sumarla.
 9. [ ] **Futuro:** agregar "Red de Labs" al menú de `base.html` cuando la documentación esté más nutrida.
@@ -503,4 +504,4 @@ cd scripts
 
 ---
 
-*Este plan es un documento vivo — versión 1.8, Diciembre 2026.*
+*Este plan es un documento vivo — versión 1.9, Diciembre 2026.*
